@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Midnight Blackjack - クラージュの部屋</title>
+    <style>
+        :root {
+            --accent-gold: #fbbf24;
+            --accent-red: #ef4444;
+            --text-main: #e2e8f0;
+            --bg-overlay: rgba(15, 23, 42, 0.6);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: #000;
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #phone-container {
+            width: 100%;
+            max-width: 480px;
+            height: 100vh;
+            position: relative;
+            overflow: hidden;
+            background-color: #0f172a;
+            box-shadow: 0 0 20px rgba(0,0,0,0.8);
+        }
+
+        .screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: none;
+            flex-direction: column;
+            justify-content: space-between;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+        .screen.active { display: flex; }
+
+        #title-screen { background-image: url('title.jpg'); }
+        #menu-screen { background-image: url('title.jpg'); }
+        #game-screen { background-image: url('クラージュ.jpg'); transition: background-image 0.3s ease; }
+        #result-screen { background-image: url('end win.jpg'); background-size: cover; }
+
+        .btn-mute {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            z-index: 2000;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: rgba(15, 23, 42, 0.7);
+            border: 1px solid var(--accent-gold);
+            color: var(--accent-gold);
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+            backdrop-filter: blur(4px);
+        }
+
+        .btn-action {
+            padding: 14px 28px;
+            font-size: 16px;
+            font-weight: bold;
+            color: #fff;
+            background: linear-gradient(to right, rgba(180,83,9,0.85), rgba(120,53,15,0.85));
+            border: 2px solid var(--accent-gold);
+            border-radius: 25px;
+            cursor: pointer;
+            transition: transform 0.1s, filter 0.2s;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            width: 80%;
+            max-width: 280px;
+            margin: 8px auto;
+            text-align: center;
+            backdrop-filter: blur(4px);
+        }
+        .btn-action:active { transform: scale(0.95); }
+
+        .title-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.3);
+            text-align: center;
+            padding: 20px;
+        }
+        .title-content h1 { font-size: 32px; color: var(--accent-gold); text-shadow: 0 0 12px rgba(251,191,36,0.6); margin-bottom: 10px; }
+        .title-content p { font-size: 14px; color: #cbd5e1; text-shadow: 0 2px 4px rgba(0,0,0,0.8); }
+        .tap-to-start { font-size: 16px; color: #fff; margin-top: 40px; animation: pulse 1.5s infinite; text-shadow: 0 0 8px #fff; }
+        @keyframes pulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+
+        .menu-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(15, 23, 42, 0.5);
+            padding: 20px;
+        }
+        .menu-box {
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(251,191,36,0.3);
+            padding: 30px 20px;
+            border-radius: 16px;
+            width: 90%;
+            text-align: center;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+
+        .hud-bar {
+            display: flex;
+            justify-content: space-between;
+            background: linear-gradient(to bottom, rgba(2,6,23,0.85), rgba(2,6,23,0));
+            padding: 15px 70px 30px 20px;
+            font-size: 15px;
+            z-index: 10;
+        }
+        .hud-item span { color: var(--accent-gold); font-weight: bold; text-shadow: 0 1px 3px #000; }
+
+        .game-main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 0 10px 20px 10px;
+            z-index: 5;
+        }
+
+        .hand-container { text-align: center; width: 100%; }
+        .hand-title { font-size: 13px; color: #cbd5e1; margin-bottom: 5px; text-shadow: 0 2px 4px #000; background: rgba(0,0,0,0.4); display: inline-block; padding: 2px 10px; border-radius: 10px; }
+        .card-area { display: flex; justify-content: center; gap: 8px; min-height: 85px; padding: 5px; }
+
+        .card {
+            width: 58px; height: 80px; background: white; color: black; border-radius: 6px;
+            position: relative; display: flex; flex-direction: column; justify-content: space-between;
+            padding: 4px; font-weight: bold; font-size: 13px; box-shadow: 0 4px 8px rgba(0,0,0,0.4);
+            animation: dealCard 0.25s ease-out forwards;
+        }
+        @keyframes dealCard { from { transform: translateY(-30px) scale(0.8); opacity: 0; } to { transform: translateY(0) scale(1); opacity: 1; } }
+        .card.red { color: var(--accent-red); }
+        .card.back { background: linear-gradient(135deg, #7f1d1d 25%, #450a0a 100%); border: 2px solid #fff; color: transparent; }
+        .card.back * { display: none !important; }
+        .card-corner { display: flex; flex-direction: column; align-items: center; line-height: 1.0; }
+        .card-center-suit { font-size: 20px; text-align: center; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+        .card-corner.bottom-right { transform: rotate(180deg); }
+
+        .dialog-box-container {
+            width: 95%;
+            margin: 0 auto 10px auto;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(251,191,36,0.4);
+            padding: 14px;
+            border-radius: 12px;
+            min-height: 70px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.6);
+            backdrop-filter: blur(4px);
+        }
+        .dialog-text { font-size: 14px; line-height: 1.4; color: #f1f5f9; text-shadow: 0 1px 2px #000; }
+
+        .action-zone {
+            padding: 10px 15px 25px 15px;
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            background: linear-gradient(to top, rgba(15,23,42,0.9), rgba(15,23,42,0));
+            z-index: 10;
+        }
+        .action-zone .btn-action { width: auto; flex: 1; font-size: 14px; padding: 12px 5px; margin: 0; border-radius: 20px; }
+
+        .result-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
+            padding: 20px 15px 40px 15px;
+            background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.3) 40%, rgba(0,0,0,0) 100%);
+        }
+        #result-title { font-size: 24px; color: var(--accent-gold); text-shadow: 0 0 8px rgba(0,0,0,1); margin-bottom: 8px; font-weight: bold; }
+        
+        .result-text-box {
+            width: 95%;
+            max-height: 120px;
+            overflow-y: auto;
+            font-size: 13px;
+            line-height: 1.4;
+            color: #e2e8f0;
+            text-align: center;
+            margin-bottom: 15px;
+            padding: 0 10px;
+            text-shadow: 0 1px 4px rgba(0,0,0,1);
+        }
+        .result-text-box.minimal {
+            font-size: 12px;
+            max-height: none;
+            background: rgba(0,0,0,0.4);
+            border-radius: 8px;
+            padding: 8px 12px;
+            width: 95%;
+            overflow: hidden;
+        }
+
+        .result-controls { width: 100%; display: flex; flex-direction: column; align-items: center; }
+
+        .modal-overlay {
+            position: absolute; top:0; left:0; width:100%; height:100%;
+            background: rgba(0,0,0,0.75); display: none; align-items: center; justify-content: center; z-index: 100;
+        }
+        .modal-content {
+            background: rgba(30, 41, 59, 0.95);
+            padding: 25px 20px;
+            border-radius: 16px;
+            border: 2px solid var(--accent-gold);
+            width: 85%;
+            text-align: center;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+            backdrop-filter: blur(8px);
+        }
+
+        #transition-overlay {
+            position: absolute; top:0; left:0; width:100%; height:100%;
+            background: #000; display: none; align-items: center; justify-content: center;
+            z-index: 1000; opacity: 0; transition: opacity 0.4s ease;
+        }
+        #transition-overlay.active { opacity: 1; }
+
+        #whiteout-layer {
+            position: absolute; top:0; left:0; width:100%; height:100%;
+            background: #fff; display: none; z-index: 999; opacity: 0;
+        }
+
+        #proceed-overlay {
+            position: absolute; top:0; left:0; width:100%; height:100%;
+            background: rgba(0,0,0,0.3); display: none; align-items: center; justify-content: center; z-index: 50;
+        }
+
+        #special-effect-overlay {
+            position: absolute; top:0; left:0; width:100%; height:100%;
+            display: none; z-index: 200; pointer-events: none; opacity: 0; transition: opacity 1.5s ease;
+        }
+        .effect-balcony { background: radial-gradient(circle, rgba(30,27,75,0.6) 0%, rgba(2,6,23,0.9) 100%); }
+        .effect-dark { background: #000; }
+        
+        #cinematic-voice-text {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 85%; text-align: center; font-size: 15px; color: #fff; font-style: italic;
+            opacity: 0; transition: opacity 1s ease; z-index: 210; pointer-events: none;
+            line-height: 1.6; text-shadow: 0 0 10px rgba(0,0,0,1);
+        }
+
+     .star-particle {
+            position: absolute;
+            width: 3px;
+            height: 3px;
+            background: #fff;
+            border-radius: 50%;
+            filter: drop-shadow(0 0 3px #fff);
+            top: 0;
+            transform: translateY(calc(10vh + 70vh * var(--rand-y, 0.5)));
+            animation: gpuBlink 2s infinite ease-in-out;
+            will-change: opacity;
+        }
+@keyframes gpuBlink {
+            0%, 100% { opacity: 0.2; }
+            50% { opacity: 1; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="phone-container">
+        <button id="mute-btn" class="btn-mute" onclick="toggleMute(event)">🔇</button>
+
+        <div id="title-screen" class="screen active" onclick="handleTitleClick()">
+            <div class="title-content">
+                <h1>Midnight Blackjack</h1>
+                <p>~ クラージュの招待 ~</p>
+                <div class="tap-to-start">TAP TO START</div>
+            </div>
+        </div>
+
+        <div id="menu-screen" class="screen">
+            <div class="menu-content">
+                <div class="menu-box">
+                    <h2 style="margin-bottom: 20px; color: var(--accent-gold); font-size: 22px;">VIP Room</h2>
+                    <button class="btn-action" onclick="selectTableWithTransition()">席に着く</button>
+                    <button class="btn-action" style="background: rgba(51,65,85,0.8); border-color:#475569;" onclick="openRules()">ルール説明</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="game-screen" class="screen">
+            <div class="hud-bar">
+                <div class="hud-item">所持チップ: <span id="hud-chips">500</span> 枚</div>
+                <div class="hud-item">現在の賭け金: <span id="hud-bet">0</span> 枚</div>
+            </div>
+
+            <div class="game-main">
+                <div class="hand-container">
+                    <div class="hand-title">クラージュ : <span id="dealer-score-display">?</span></div>
+                    <div id="dealer-hand" class="card-area"></div>
+                </div>
+
+                <div class="hand-container">
+                    <div id="player-hand" class="card-area"></div>
+                    <div class="hand-title">あなた : <span id="player-score-display">0</span></div>
+                </div>
+            </div>
+
+            <div id="dialog-box-container" class="dialog-box-container">
+                <p id="courage-dialog" class="dialog-text">「ようこそ。さあ、いくら賭けるんだい？」</p>
+            </div>
+
+            <div class="action-zone">
+                <div id="bet-actions" style="display: flex; gap: 8px; width: 100%;">
+                    <button class="btn-action" onclick="placeBet(500)">500</button>
+                    <button class="btn-action" onclick="placeBet(1000)">1000</button>
+                    <button class="btn-action" style="background: linear-gradient(to right, #dc2626, #991b1b);" onclick="placeBet('ALL')">全財産</button>
+                </div>
+                <div id="game-actions" style="display: none; gap: 8px; width: 100%;">
+                    <button class="btn-action" style="background: linear-gradient(to right, #2563eb, #1d4ed8);" onclick="hitCard()">Hit</button>
+                    <button class="btn-action" style="background: linear-gradient(to right, #059669, #047857);" onclick="standGame()">Stand</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="result-screen" class="screen">
+            <div class="result-content">
+                <h2 id="result-title">YOU WIN!</h2>
+                <div id="result-text-box" class="result-text-box">結果テキスト</div>
+                <div id="result-controls" class="result-controls"></div>
+            </div>
+        </div>
+
+        <div id="rules-modal" class="modal-overlay" onclick="closeRules()">
+            <div class="modal-content" onclick="event.stopPropagation()">
+                <h3 style="color:var(--accent-gold); margin-bottom:15px; font-size:18px;">ゲームルール</h3>
+                <p style="text-align:left; font-size:13px; line-height:1.6; margin-bottom:20px; color:#cbd5e1;">
+                    ・手札の合計を「21」に近づけるゲームです。<br>
+                    ・J, Q, Kは「10」、Aは「1点」または「11点」の都合の良い方で計算されます。<br>
+                    ・21を超えるとバースト（即敗北）となります。<br>
+                    ・ディーラーは「17」以上になるまでカードを強制的に引きます。<br><br>
+                    <span style="color:var(--accent-gold)">★ 特殊目標</span><br>
+                    チップが2,000枚、10,000枚を突破するとクラージュとの特別なエンディングが発生します。
+                </p>
+                <button class="btn-action" style="width:60%; padding:10px;" onclick="closeRules()">閉じる</button>
+            </div>
+        </div>
+
+        <div id="transition-overlay">
+            <div style="color: #cbd5e1; font-size: 20px; font-weight: bold; letter-spacing: 4px;">♦Taking a seat♦</div>
+        </div>
+        <div id="whiteout-layer"></div>
+        <div id="proceed-overlay">
+            <button class="btn-action" style="font-size:16px; padding:12px 24px;" onclick="triggerEndingOrResult()">結果を確認する</button>
+        </div>
+        <div id="special-effect-overlay"></div>
+        <div id="cinematic-voice-text"></div>
+
+    </div>
+
+
+   <script>
+        let playerChips = 8000;
+        let currentBet = 0;
+        let playerCards = [];
+        let dealerCards = [];
+        let pendingResult = { status: '', reason: '' };
+        let hasSeenSpecialEnding = false;
+        let fadeInterval = null;
+        let isMuted = true;
+        let audioUnlocked = false;
+
+        const audioAssets = {
+            titleBGM: new Audio('タイムベンド.mp3'),
+            gameBGM1: new Audio('Hypnotic_Poison_loop.mp3'),
+            gameBGM2: new Audio('racks_highway_loop.mp3'),
+            gameBGM3: new Audio('Trust_Me_loop.mp3'),
+            gameBGM4: new Audio('Second_Dealing_loop.mp3'),
+            resultBGM: new Audio('曇った宝石.mp3'),
+            specialBGM: new Audio('Somebody_(Prod._Khaim).mp3'),
+            superSpecialBGM: new Audio('Mad_Trick.mp3'),
+            seCard: new Audio('カードめくり.mp3'),
+            seChip: new Audio('チップ.mp3'),
+            seGlass: new Audio('seGlass.mp3'),
+            seKey: new Audio('seKey.mp3')
+        };
+
+const voiceAssets = {
+    welcome: new Audio('welcome.mp3'),
+    betDone: new Audio('betDone.mp3'),
+    gameover: new Audio('gameover.mp3'),
+    burstPlayer: new Audio('burstPlayer.mp3'),
+    burstDealer: new Audio('burstDealer.mp3'),
+    win: new Audio('win.mp3'),
+    draw: new Audio('draw.mp3'),
+    lose: new Audio('lose.mp3'),
+    special2000: new Audio('special2000.mp3'),
+    special10000_Night: new Audio('special10000_Night.mp3'),
+    special10000_Morning: new Audio('special10000_Morning.mp3'),
+    superior0: new Audio('superior0.mp3'),
+    superior1: new Audio('superior1.mp3'),
+    superior2: new Audio('superior2.mp3'),
+    inferior0: new Audio('inferior0.mp3'),
+    inferior1: new Audio('inferior1.mp3'),
+    inferior2: new Audio('inferior2.mp3'),
+    normal0: new Audio('normal0.mp3'),
+    normal1: new Audio('normal1.mp3'),
+    normal2: new Audio('normal2.mp3')
+};
+
+        let currentBGM = null;
+
+        function unlockAudio() {
+            if (audioUnlocked) return;
+            audioUnlocked = true;
+        }
+
+        function toggleMute(event) {
+            if (event) event.stopPropagation();
+            isMuted = !isMuted;
+            document.getElementById('mute-btn').innerText = isMuted ? '🔇' : '🔊';
+            
+            if (!audioUnlocked) { unlockAudio(); }
+            if (currentBGM) { currentBGM.muted = isMuted; }
+            if (!isMuted && !currentBGM && document.getElementById('title-screen').classList.contains('active')) { playBGM('titleBGM'); }
+
+            for (let key in audioAssets) { audioAssets[key].muted = isMuted; }
+            for (let key in voiceAssets) { voiceAssets[key].muted = isMuted; }
+        }
+
+        function playBGM(key) {
+            if (currentBGM) { currentBGM.pause(); currentBGM.currentTime = 0; }
+            currentBGM = audioAssets[key];
+            if (currentBGM) {
+                currentBGM.loop = true;
+                currentBGM.muted = isMuted;
+                currentBGM.volume = 1.0;
+                currentBGM.play().catch(e => {});
+            }
+        }
+
+        function playSE(key) {
+            if (audioAssets[key]) {
+                audioAssets[key].muted = isMuted;
+                audioAssets[key].currentTime = 0;
+                audioAssets[key].play().catch(e => {});
+            }
+        }
+
+  function playVoice(audioObj) {
+            if (audioObj && audioObj instanceof Audio) {
+                Object.values(voiceAssets).forEach(voice => {
+                    if (voice && !voice.paused) {
+                        voice.pause();
+                        voice.currentTime = 0;
+                    }
+                });
+                audioObj.muted = isMuted;
+                audioObj.currentTime = 0;
+                audioObj.play().catch(e => {});
+            }
+        }
+
+        function crossfadeBGM(nextKey, duration = 1500) {
+            const nextBGM = audioAssets[nextKey];
+            if (!nextBGM || currentBGM === nextBGM) return;
+
+            if (fadeInterval) clearInterval(fadeInterval);
+
+            const oldBGM = currentBGM;
+            currentBGM = nextBGM;
+            currentBGM.volume = 0;
+            currentBGM.muted = isMuted;
+            currentBGM.loop = true;
+            currentBGM.play().catch(e => {});
+
+            const step = 0.05;
+            const intervalTime = duration * step;
+            let progress = 0;
+
+            fadeInterval = setInterval(() => {
+                progress += step;
+                if (progress >= 1) {
+                    progress = 1;
+                    clearInterval(fadeInterval);
+                    fadeInterval = null;
+                    if (oldBGM) { oldBGM.pause(); oldBGM.currentTime = 0; }
+                }
+                currentBGM.volume = progress;
+                if (oldBGM) oldBGM.volume = 1 - progress;
+            }, intervalTime);
+        }
+
+function getRandomDialog(type) {
+    const dialogs = {
+        superior: [
+            { text: "「ふーん、かなり自信がありそうだね。でも僕も簡単には引き下がらないよ」", voiceKey: "superior0" },
+            { text: "「流石だね、その余裕のある表情。とてもゾクゾクするよ」", voiceKey: "superior1" },
+            { text: "「さて、運命の選択といこうじゃないか」", voiceKey: "superior2" }
+        ],
+        inferior: [
+            { text: "「おや、悩んでいるのかい？かわいいねえ、 ゆっくり考えていいよ」", voiceKey: "inferior0" },
+            { text: "「ふふ、勝負の世界は残酷だ。慎重に選んだほうがいい」", voiceKey: "inferior1" },
+            { text: "「迷っている顔も美しいね。もう一枚引いたほうがいいんじゃない？」", voiceKey: "inferior2" }
+        ],
+        normal: [
+            { text: "「お楽しみはこれから、だね」", voiceKey: "normal0" },
+            { text: "「お楽しみはこれから、だね」", voiceKey: "normal0" },
+            { text: "「お楽しみはこれから、だね」", voiceKey: "normal0" }
+        ]
+    };
+    const list = dialogs[type] || dialogs.normal;
+    return list[Math.floor(Math.random() * list.length)];
+}
+
+function courageSpeak(type) {
+    const dialogData = getRandomDialog(type);
+    
+    document.getElementById('courage-dialog').innerText = dialogData.text;
+    
+    if (voiceAssets[dialogData.voiceKey]) {
+        playVoice(voiceAssets[dialogData.voiceKey]);
+    }
+}
+
+        function handleTitleClick() {
+            if (!audioUnlocked) {
+                unlockAudio();
+                playBGM('titleBGM');
+                return;
+            }
+            if (!currentBGM) {
+                playBGM('titleBGM');
+            }
+            document.getElementById('title-screen').classList.remove('active');
+            document.getElementById('menu-screen').classList.add('active');
+        }
+
+        function openRules() { document.getElementById('rules-modal').style.display = 'flex'; }
+        function closeRules() { document.getElementById('rules-modal').style.display = 'none'; }
+
+        function runEntranceTransition(callback) {
+            const overlay = document.getElementById('transition-overlay');
+            overlay.style.display = 'flex';
+            overlay.classList.add('active');
+            
+            setTimeout(() => {
+                try { callback(); } catch(e) { console.error(e); }
+                setTimeout(() => {
+                    overlay.classList.remove('active');
+                    setTimeout(() => { overlay.style.display = 'none'; }, 400);
+                }, 600); 
+            }, 1000); 
+        }
+
+        function selectTableWithTransition() {
+            crossfadeBGM('gameBGM1', 1500);
+            runEntranceTransition(() => {
+                document.getElementById('menu-screen').classList.remove('active');
+                document.getElementById('game-screen').classList.add('active');
+                playVoice(voiceAssets.welcome);
+                startGame();
+            });
+        }
+
+        function nextGameWithTransition() {
+            const whiteout = document.getElementById('whiteout-layer');
+            whiteout.style.background = '#111827'; 
+            whiteout.style.display = 'block';
+            whiteout.style.opacity = '1';
+            whiteout.style.transition = 'opacity 0.4s ease';
+
+            setTimeout(() => {
+                startGame();
+                whiteout.style.opacity = '0';
+                setTimeout(() => { 
+                    whiteout.style.display = 'none'; 
+                    whiteout.style.background = '#ffffff'; 
+                }, 400);
+            }, 400);
+        }
+
+function runDawnEnding(callback) {
+            setTimeout(() => {
+                const whiteout = document.getElementById('whiteout-layer');
+                whiteout.style.background = '#ffffff';
+                whiteout.style.display = 'block';
+                whiteout.style.opacity = '0';
+                whiteout.style.transition = 'none';
+                whiteout.offsetHeight; 
+                whiteout.style.transition = 'opacity 2500ms ease-in-out';
+                whiteout.style.opacity = '1';
+
+                setTimeout(() => {
+                    playSE('seKey');
+                    if (callback) callback();
+                }, 5000);
+
+            }, 1000);
+        }
+
+        function generateCard() {
+            const suits = ['♠', '♥', '♦', '♣'];
+            const suit = suits[Math.floor(Math.random() * suits.length)];
+            const num = Math.floor(Math.random() * 13) + 1;
+            let displayNum = num;
+            if (num === 1) displayNum = 'A';
+            else if (num === 11) displayNum = 'J';
+            else if (num === 12) displayNum = 'Q';
+            else if (num === 13) displayNum = 'K';
+            return { suit, num, displayNum };
+        }
+
+        function calculateScore(cards) {
+            let score = 0;
+            let aceCount = 0;
+            for (let card of cards) {
+                if (card.num === 1) { aceCount++; score += 11; }
+                else if (card.num >= 10) { score += 10; }
+                else { score += card.num; }
+            }
+            while (score > 21 && aceCount > 0) { score -= 10; aceCount--; }
+            return score;
+        }
+
+     function startGame() {
+            Object.values(voiceAssets).forEach(voice => {
+                if (voice) {
+                    voice.pause();
+                    voice.currentTime = 0;
+                }
+            });
+
+            currentBet = 0;
+            playerCards = [];
+            dealerCards = [];
+            updateHUD();
+            
+            const gameBGMs = ['gameBGM1', 'gameBGM2', 'gameBGM3', 'gameBGM4'];
+            playBGM(gameBGMs[Math.floor(Math.random() * gameBGMs.length)]);
+
+            document.getElementById('menu-screen').classList.remove('active'); 
+            document.getElementById('result-screen').classList.remove('active');
+            document.getElementById('game-screen').classList.add('active');
+            document.getElementById('game-screen').style.backgroundImage = "url('クラージュ.jpg')";
+            document.getElementById('proceed-overlay').style.display = 'none'; 
+            document.getElementById('dialog-box-container').style.display = 'block';
+            
+            document.getElementById('bet-actions').style.display = 'flex';
+            document.getElementById('game-actions').style.display = 'none';
+            
+            document.getElementById('player-hand').innerHTML = '';
+            document.getElementById('dealer-hand').innerHTML = '';
+            document.getElementById('player-score-display').innerText = '0';
+            document.getElementById('dealer-score-display').innerText = '?';
+
+            document.getElementById('courage-dialog').innerText = '「ようこそ。さあ、いくら賭けるんだい？」';
+            playVoice(voiceAssets.welcome); 
+        }
+
+        function updateHUD() {
+            document.getElementById('hud-bet').innerText = currentBet.toLocaleString();
+            document.getElementById('hud-chips').innerText = playerChips.toLocaleString();
+        }
+
+        function placeBet(amount) {
+            if (amount === 'ALL') amount = playerChips;
+            if (playerChips >= amount && amount > 0) {
+                currentBet += amount;
+                playerChips -= amount;
+                updateHUD();
+                playSE('seChip');
+                playVoice(voiceAssets.betDone);
+
+                document.getElementById('bet-actions').style.display = 'none';
+                document.getElementById('game-actions').style.display = 'flex';
+                document.getElementById('courage-dialog').innerText = '「いい賭けっぷりだ」';
+                
+                setTimeout(dealInitialCards, 1000);
+            }
+        }
+
+        function dealInitialCards() {
+            playerCards.push(generateCard()); playSE('seCard'); renderHand('player');
+            setTimeout(() => {
+                dealerCards.push(generateCard()); playSE('seCard'); renderHand('dealer', false);
+                setTimeout(() => {
+                    playerCards.push(generateCard()); playSE('seCard'); renderHand('player');
+                    setTimeout(() => {
+                        dealerCards.push(generateCard()); playSE('seCard'); renderHand('dealer', false);
+                        checkPlayerStatus();
+                    }, 250);
+                }, 250);
+            }, 250);
+        }
+
+        function renderHand(target, showAll = true) {
+            const handEl = document.getElementById(`${target}-hand`);
+            const scoreEl = document.getElementById(`${target}-score-display`);
+            const cards = target === 'player' ? playerCards : dealerCards;
+            handEl.innerHTML = '';
+            
+            cards.forEach((card, index) => {
+                const cardEl = document.createElement('div');
+                cardEl.className = 'card';
+                if (target === 'dealer' && index === 1 && !showAll) {
+                    cardEl.classList.add('back');
+                } else {
+                    const isRed = (card.suit === '♥' || card.suit === '♦');
+                    if (isRed) cardEl.classList.add('red');
+                    cardEl.innerHTML = `
+                        <div class="card-corner top-left"><div>${card.displayNum}</div><div>${card.suit}</div></div>
+                        <div class="card-center-suit">${card.suit}</div>
+                        <div class="card-corner bottom-right"><div>${card.displayNum}</div><div>${card.suit}</div></div>
+                    `;
+                }
+                handEl.appendChild(cardEl);
+            });
+
+            if (target === 'player') {
+                scoreEl.innerText = calculateScore(playerCards);
+            } else {
+                if (showAll) { scoreEl.innerText = calculateScore(dealerCards); }
+                else { if (dealerCards.length > 0) { scoreEl.innerText = calculateScore([dealerCards[0]]); } else { scoreEl.innerText = '?'; } }
+            }
+        }
+
+        function hitCard() {
+            playerCards.push(generateCard());
+            playSE('seCard');
+            renderHand('player');
+            checkPlayerStatus();
+        }
+
+       function checkPlayerStatus() {
+            const pScore = calculateScore(playerCards);
+            const gameScreen = document.getElementById('game-screen');
+
+            if (pScore >= 17 && pScore <= 21) {
+                gameScreen.style.backgroundImage = "url('優勢.jpg')";
+                
+                courageSpeak('superior');
+            } else if (pScore > 21) {
+                setTimeout(triggerPlayerBurst, 400);
+            } else if (pScore >= 12 && pScore <= 16) {
+                gameScreen.style.backgroundImage = "url('劣勢.jpg')";
+                
+                courageSpeak('inferior');
+            } else {
+                gameScreen.style.backgroundImage = "url('クラージュ.jpg')";
+                if (playerCards.length > 2) { 
+                   
+                    courageSpeak('normal');
+                }
+            }
+        }
+
+       function triggerPlayerBurst() {
+            document.getElementById('game-screen').style.backgroundImage = "url('劣勢2.jpg')";
+            document.getElementById('game-actions').style.display = 'none';
+            document.getElementById('dialog-box-container').style.display = 'none'; 
+
+            let status = (playerChips <= 0) ? 'gameover' : 'player-burst';
+            pendingResult = { status: status, reason: `あなたの手札が21点を超えてバーストしてしまったよ。` };
+
+            document.getElementById('proceed-overlay').style.display = 'flex';
+            playBGM('resultBGM');
+        }
+
+        function standGame() {
+            document.getElementById('game-actions').style.display = 'none';
+            renderHand('dealer', true);
+            
+            function dealerAI() {
+                const dScore = calculateScore(dealerCards);
+                if (dScore < 17) {
+                    setTimeout(() => {
+                        dealerCards.push(generateCard());
+                        playSE('seCard');
+                        renderHand('dealer', true);
+                        dealerAI();
+                    }, 800);
+                } else {
+                    setTimeout(determineWinner, 400);
+                }
+            }
+            dealerAI();
+        }
+
+ function determineWinner() {
+    const pScore = calculateScore(playerCards);
+    const dScore = calculateScore(dealerCards);
+    const gameScreen = document.getElementById('game-screen');
+    
+    document.getElementById('dialog-box-container').style.display = 'none'; 
+
+    let status = '';
+    let reason = '';
+
+    if (dScore > 21) {
+        playerChips += currentBet * 2;
+        status = 'dealer-burst';
+        reason = `クラージュがバーストしたよ（${dScore}点）。あなたの勝ちだね！`;
+        gameScreen.style.backgroundImage = "url('優勢.jpg')";
+    } else if (pScore > dScore) {
+        playerChips += currentBet * 2;
+        status = 'win';
+        reason = `あなたの勝ちだね（あなた: ${pScore}点 / クラージュ: ${dScore}点）。`;
+        gameScreen.style.backgroundImage = "url('優勢.jpg')";
+    } else if (pScore === dScore) {
+        playerChips += currentBet;
+        status = 'even';
+        reason = `引き分けだね（お互い ${pScore}点）。`;
+        gameScreen.style.backgroundImage = "url('クラージュ.jpg')";
+    } else {
+        if (playerChips <= 0) { 
+            status = 'gameover'; 
+        } else { 
+            status = 'lose'; 
+        }
+        reason = `クラージュの勝ちだよ（あなた: ${pScore}点 / クラージュ: ${dScore}点）。`;
+        gameScreen.style.backgroundImage = "url('劣勢.jpg')";
+    }
+
+    currentBet = 0;
+    pendingResult = { status, reason };
+    document.getElementById('proceed-overlay').style.display = 'flex';
+    playBGM('resultBGM');
+}
+
+function triggerEndingOrResult() {
+    document.getElementById('proceed-overlay').style.display = 'none';
+
+    if (playerChips >= 10000) {
+        runMorningEndingSequence();
+    } else if (playerChips >= 2000 && !hasSeenSpecialEnding) {
+        hasSeenSpecialEnding = true;
+        runBalconyEndingSequence();
+    } else {
+        showResult(pendingResult.status, pendingResult.reason);
+    }
+}
+
+function runMorningEndingSequence() {
+    const overlay = document.getElementById('special-effect-overlay');
+    const whiteout = document.getElementById('whiteout-layer');
+    const cinematicText = document.getElementById('cinematic-voice-text');
+    
+    overlay.className = 'effect-dark';
+    overlay.style.display = 'block';
+    overlay.style.opacity = '1'; 
+
+    cinematicText.innerText = "「まさか本当に10,000枚を越えるとはね。約束だ、君をホテルに招待させて欲しい。部屋に着いたら君の話をたくさん聞きたいな、勝負は忘れてね」";
+    setTimeout(() => { cinematicText.style.opacity = '1'; }, 200);
+
+    playVoice(voiceAssets.special10000_Night);
+
+    setTimeout(() => {
+        crossfadeBGM('superSpecialBGM', 2000); 
+
+        whiteout.style.background = '#ffffff';
+        whiteout.style.display = 'block';
+        whiteout.style.opacity = '0'; 
+        whiteout.style.transition = 'opacity 4.5s ease-in-out';
+
+        setTimeout(() => {
+            whiteout.style.opacity = '1'; 
+            cinematicText.style.opacity = '0';
+
+            setTimeout(() => {
+                playSE('seKey');
+            }, 5000); 
+
+            setTimeout(() => {
+                showResult('special-10000', '');
+                playVoice(voiceAssets.special10000_Morning);
+                
+                setTimeout(() => {
+                    whiteout.style.opacity = '0';
+                    overlay.style.opacity = '0';
+                    
+                    setTimeout(() => {
+                        whiteout.style.display = 'none';
+                        overlay.style.display = 'none';
+                    }, 2500);
+                }, 500);
+            }, 4500);
+        }, 500); 
+    }, 6000); 
+}
+
+function runBalconyEndingSequence() {
+    playSE('seGlass');
+
+    setTimeout(() => {
+        crossfadeBGM('specialBGM', 1500);
+
+        const overlay = document.getElementById('special-effect-overlay');
+        overlay.className = 'effect-balcony';
+        overlay.style.display = 'block';
+        overlay.style.opacity = '1';
+        overlay.innerHTML = '';
+
+        const canvas = document.createElement('canvas');
+        canvas.style.position = 'absolute';
+        canvas.style.top = '0';
+        canvas.style.left = '0';
+        canvas.style.width = '100%';
+        canvas.style.height = '100%';
+        overlay.appendChild(canvas);
+
+        const ctx = canvas.getContext('2d');
+        const width = canvas.width = overlay.clientWidth;
+        const height = canvas.height = overlay.clientHeight;
+
+        const stars = [];
+        for (let i = 0; i < 15; i++) {
+            stars.push({
+                x: Math.random() * width,
+                y: height * 0.1 + Math.random() * (height * 0.7),
+                size: 1.5 + Math.random() * 1.5,
+                angle: Math.random() * Math.PI * 2,
+                speed: 0.02 + Math.random() * 0.03
+            });
+        }
+
+        let animationFrameId;
+        function render() {
+            ctx.clearRect(0, 0, width, height);
+            ctx.fillStyle = '#ffffff';
+
+            stars.forEach(star => {
+                star.angle += star.speed;
+                const alpha = 0.3 + (Math.sin(star.angle) + 1) * 0.35;
+                
+                ctx.globalAlpha = alpha;
+                ctx.shadowBlur = 4;
+                ctx.shadowColor = '#ffffff';
+                
+                ctx.beginPath();
+                ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            animationFrameId = requestAnimationFrame(render);
+        }
+        render();
+
+        setTimeout(() => {
+            playVoice(voiceAssets.special2000);
+            showResult('special-2000', '');
+            setTimeout(() => {
+                overlay.style.opacity = '0';
+                setTimeout(() => {
+                    cancelAnimationFrame(animationFrameId);
+                    overlay.style.display = 'none';
+                    overlay.innerHTML = '';
+                }, 1500);
+            }, 1000);
+        }, 2000);
+
+    }, 2000);
+}
+function showResult(status, reason = '') {
+    document.getElementById('game-screen').classList.remove('active');
+    document.getElementById('result-screen').classList.add('active');
+
+    const resultScreen = document.getElementById('result-screen');
+    const resultTitle = document.getElementById('result-title');
+    const textBox = document.getElementById('result-text-box');
+    const controls = document.getElementById('result-controls');
+
+    textBox.classList.remove('minimal');
+
+    const standardButtons = `
+        <button class="btn-action" onclick="nextGameWithTransition()">次のゲームへ</button>
+        <button class="btn-action" style="background: rgba(51,65,85,0.8); border-color:#475569;" onclick="returnToMenu()">メニューへ戻る</button>
+    `;
+
+    if (status === 'gameover') {
+        resultScreen.style.backgroundImage = "url('end lose.jpg')";
+        resultTitle.innerText = 'GAME OVER';
+        textBox.innerHTML = `${reason}<br><br>「おや、すべてのチップが溶けてしまったね、可哀そうに。僕はいつでもここで待っているよ。君の瞳の炎がまだ消えていなければ、だけどね」`;
+        playerChips = 500; 
+        controls.innerHTML = standardButtons;
+        playVoice(voiceAssets.gameover);
+        return;
+    }
+
+    if (status === 'special-10000') {
+        resultScreen.style.backgroundImage = "url('morning.jpg')";
+        resultTitle.innerText = '朝の光の中で'; 
+        textBox.classList.add('minimal');
+        textBox.innerHTML = `<strong>最終結果: ${playerChips.toLocaleString()} 枚</strong><br>「もう行くのかい、かわいいギャンブラーさん。君は勝負には強かったようだけど…ううん、なんでもない。…また、会えるかな。違うな、僕が君を探しに行くよ。世界中のカジノを回ってね。だって、君につけられてしまった火が、当分消えそうにないからね」`;
+        controls.innerHTML = `<button class="btn-action" onclick="leaveCasinoAndReset()">カジノを去る</button>`;
+        return;
+    }
+
+    if (status === 'special-2000') {
+        resultScreen.style.backgroundImage = "url('balcony.jpg')";
+        resultTitle.innerText = 'バルコニーの夜風'; 
+        textBox.classList.add('minimal');
+        textBox.innerHTML = `<strong>現在の所持チップ: ${playerChips.toLocaleString()} 枚</strong><br>「ここは夜風が心地いいだろう。君の勝利に乾杯、これは僕からの驕りだ。まさか君がこんなに強いとは思わなかった、君にちょっと興味が湧いちゃったよ。そうだな、もしチップが10,000枚を越えたら僕の泊っているホテルへ招待させてくれないか？…なんて、流石にそれは君でも難しいかな。今はまだ、君との勝負を楽しみたいな」`;
+        controls.innerHTML = standardButtons;
+        return;
+    }
+
+    if (status === 'win') {
+        resultScreen.style.backgroundImage = "url('end win.jpg')";
+        resultTitle.innerText = 'YOU WIN!';
+        textBox.innerHTML = `${reason}<br><br>「僕の負けだ。君は生粋のギャンブラーのようだね、敵わないよ」`;
+        playVoice(voiceAssets.win);
+    } else if (status === 'dealer-burst') {
+        resultScreen.style.backgroundImage = "url('end win.jpg')";
+        resultTitle.innerText = 'DEALER BURST!';
+        textBox.innerHTML = `${reason}<br><br>「あちゃあ、バーストか…熱くさせられちゃった、かな」`;
+        playVoice(voiceAssets.burstDealer);
+    } else if (status === 'even') {
+        resultScreen.style.backgroundImage = "url('end even.jpg')";
+        resultTitle.innerText = 'DRAW';
+        textBox.innerHTML = `${reason}<br><br>「引き分け。いいねえこのヒリつき、堪らないよ」`;
+        playVoice(voiceAssets.draw);
+    } else if (status === 'player-burst') {
+        resultScreen.style.backgroundImage = "url('end lose.jpg')";
+        resultTitle.innerText = 'YOU BURST';
+        textBox.innerHTML = `${reason}<br><br>「どうしたんだい？熱くなりすぎちゃったのかな。ちゃんと数字を数えないと」`;
+        playVoice(voiceAssets.burstPlayer);
+    } else {
+        resultScreen.style.backgroundImage = "url('end lose.jpg')";
+        resultTitle.innerText = 'YOU LOSE';
+        textBox.innerHTML = `${reason}<br><br>「僕の勝ちのようだね。もっとセンスを磨いたほうがいい、子猫ちゃん」`;
+        playVoice(voiceAssets.lose);
+    }
+    controls.innerHTML = standardButtons;
+}
+
+function leaveCasinoAndReset() {
+    playerChips = 500;
+    hasSeenSpecialEnding = false;
+    returnToMenu();
+}
+
+function returnToMenu() {
+    document.getElementById('result-screen').classList.remove('active');
+    document.getElementById('menu-screen').classList.add('active');
+    playBGM('titleBGM');
+}
+    </script>
+</body>
+</html>

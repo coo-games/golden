@@ -862,20 +862,24 @@ function triggerEndingOrResult() {
 
 function runMorningEndingSequence() {
     try {
-        if (typeof seAssets !== 'undefined' && seAssets && seAssets.seKey && typeof seAssets.seKey.play === 'function') {
-            seAssets.seKey.play().then(() => {
-                seAssets.seKey.pause();
-                seAssets.seKey.currentTime = 0;
-            }).catch(() => {});
+        if (typeof AudioContext !== 'undefined' || typeof webkitAudioContext !== 'undefined') {
+            const context = new (window.AudioContext || window.webkitAudioContext)();
+            if (context.state === 'suspended') {
+                context.resume();
+            }
         }
-    } catch (e) {}
-
-    try {
-        if (typeof voiceAssets !== 'undefined' && voiceAssets && voiceAssets.special10000_Morning && typeof voiceAssets.special10000_Morning.play === 'function') {
-            voiceAssets.special10000_Morning.play().then(() => {
-                voiceAssets.special10000_Morning.pause();
-                voiceAssets.special10000_Morning.currentTime = 0;
-            }).catch(() => {});
+        
+        if (typeof seAssets !== 'undefined' && seAssets.seKey) {
+            const p1 = seAssets.seKey.play();
+            if (p1 && typeof p1.then === 'function') {
+                p1.then(() => { seAssets.seKey.pause(); seAssets.seKey.currentTime = 0; }).catch(() => {});
+            }
+        }
+        if (typeof voiceAssets !== 'undefined' && voiceAssets.special10000_Morning) {
+            const p2 = voiceAssets.special10000_Morning.play();
+            if (p2 && typeof p2.then === 'function') {
+                p2.then(() => { voiceAssets.special10000_Morning.pause(); voiceAssets.special10000_Morning.currentTime = 0; }).catch(() => {});
+            }
         }
     } catch (e) {}
 
@@ -894,7 +898,7 @@ function runMorningEndingSequence() {
 
     setTimeout(() => {
         crossfadeBGM('superSpecialBGM', 5500); 
-    }, 10500);
+    }, 8500);
 
     setTimeout(() => {
         whiteout.style.background = '#ffffff';
@@ -926,7 +930,7 @@ function runMorningEndingSequence() {
             }, 500);
         }, 5500);
 
-    }, 16000); 
+    }, 14000); 
 }
 
 function runBalconyEndingSequence() {
@@ -1075,8 +1079,13 @@ function showResult(status, reason = '') {
 }
 
 function leaveCasinoAndReset() {
-    playerChips = 500;
-    hasSeenSpecialEnding = false;
+    try {
+        if (typeof voiceAssets !== 'undefined' && voiceAssets.special10000_Morning) {
+            voiceAssets.special10000_Morning.pause();
+            voiceAssets.special10000_Morning.currentTime = 0;
+        }
+    } catch (e) {}
+
     returnToMenu();
 }
 

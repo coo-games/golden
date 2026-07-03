@@ -861,6 +861,24 @@ function triggerEndingOrResult() {
 }
 
 function runMorningEndingSequence() {
+    try {
+        if (typeof seAssets !== 'undefined' && seAssets && seAssets.seKey && typeof seAssets.seKey.play === 'function') {
+            seAssets.seKey.play().then(() => {
+                seAssets.seKey.pause();
+                seAssets.seKey.currentTime = 0;
+            }).catch(() => {});
+        }
+    } catch (e) {}
+
+    try {
+        if (typeof voiceAssets !== 'undefined' && voiceAssets && voiceAssets.special10000_Morning && typeof voiceAssets.special10000_Morning.play === 'function') {
+            voiceAssets.special10000_Morning.play().then(() => {
+                voiceAssets.special10000_Morning.pause();
+                voiceAssets.special10000_Morning.currentTime = 0;
+            }).catch(() => {});
+        }
+    } catch (e) {}
+
     const overlay = document.getElementById('special-effect-overlay');
     const whiteout = document.getElementById('whiteout-layer');
     const cinematicText = document.getElementById('cinematic-voice-text');
@@ -875,8 +893,10 @@ function runMorningEndingSequence() {
     playVoice(voiceAssets.special10000_Night);
 
     setTimeout(() => {
-        crossfadeBGM('superSpecialBGM', 2000); 
+        crossfadeBGM('superSpecialBGM', 5500); 
+    }, 10500);
 
+    setTimeout(() => {
         whiteout.style.background = '#ffffff';
         whiteout.style.display = 'block';
         whiteout.style.opacity = '0'; 
@@ -885,27 +905,28 @@ function runMorningEndingSequence() {
         setTimeout(() => {
             whiteout.style.opacity = '1'; 
             cinematicText.style.opacity = '0';
+        }, 50);
 
-            setTimeout(() => {
-                playSE('seKey');
-            }, 5000); 
+        setTimeout(() => {
+            playSE('seKey');
+        }, 4500); 
 
+        setTimeout(() => {
+            showResult('special-10000', '');
+            playVoice(voiceAssets.special10000_Morning);
+            
             setTimeout(() => {
-                showResult('special-10000', '');
-                playVoice(voiceAssets.special10000_Morning);
+                whiteout.style.opacity = '0';
+                overlay.style.opacity = '0';
                 
                 setTimeout(() => {
-                    whiteout.style.opacity = '0';
-                    overlay.style.opacity = '0';
-                    
-                    setTimeout(() => {
-                        whiteout.style.display = 'none';
-                        overlay.style.display = 'none';
-                    }, 2500);
-                }, 500);
-            }, 4500);
-        }, 500); 
-    }, 6000); 
+                    whiteout.style.display = 'none';
+                    overlay.style.display = 'none';
+                }, 2500);
+            }, 500);
+        }, 5500);
+
+    }, 16000); 
 }
 
 function runBalconyEndingSequence() {
